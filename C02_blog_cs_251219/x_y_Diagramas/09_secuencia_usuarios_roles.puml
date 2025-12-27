@@ -1,0 +1,44 @@
+@startuml Diagrama de Secuencia - Usuarios y Roles
+title Diagrama de Secuencia — Consultar y Asignar Roles (Usuario, UsuarioRol, Rol)
+
+actor "Usuario (UI)" as UI
+participant "UsuarioService" as UsuarioService
+participant "UsuarioRolRepo" as UsuarioRolRepo
+participant "RolRepo" as RolRepo
+
+== Consultar roles de un usuario ==
+UI -> UsuarioService : solicitarRoles(usuarioId)
+activate UsuarioService
+UsuarioService -> UsuarioRolRepo : findByUsuarioId(usuarioId)
+activate UsuarioRolRepo
+UsuarioRolRepo --> UsuarioService : listaUsuarioRol (rolId[])
+deactivate UsuarioRolRepo
+loop por cada rolId en listaUsuarioRol
+    UsuarioService -> RolRepo : findById(rolId)
+    activate RolRepo
+    RolRepo --> UsuarioService : Rol (id, nombre, descripcion)
+    deactivate RolRepo
+end
+UsuarioService --> UI : listaRoles (Rol[] )
+deactivate UsuarioService
+
+== Asignar un rol a un usuario ==
+UI -> UsuarioService : asignarRol(usuarioId, rolId)
+activate UsuarioService
+UsuarioService -> UsuarioRolRepo : create(usuarioId, rolId)
+activate UsuarioRolRepo
+UsuarioRolRepo --> UsuarioService : usuarioRolCreado (usuarioId, rolId)
+deactivate UsuarioRolRepo
+UsuarioService --> RolRepo : opcional: verificarRol(rolId)
+activate RolRepo
+RolRepo --> UsuarioService : Rol
+deactivate RolRepo
+UsuarioService --> UI : confirmacion (OK)
+deactivate UsuarioService
+
+note right of UsuarioRolRepo
+  `UsuarioRol` representa la tabla intermedia
+  que relaciona `usuarioId` y `rolId`.
+end note
+
+@enduml

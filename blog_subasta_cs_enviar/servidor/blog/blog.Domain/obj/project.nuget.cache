@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "dgSpecHash": "2Rhy4TrfBl0=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\LUISENRIQUE\\Downloads\\xxx.c\\P006_BLOG_C\\C02_blog_cs_251219\\servidor\\blog\\blog.Domain\\blog.Domain.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\LUISENRIQUE\\.nuget\\packages\\bcrypt.net-next\\4.0.3\\bcrypt.net-next.4.0.3.nupkg.sha512"
+  ],
+  "logs": []
+}

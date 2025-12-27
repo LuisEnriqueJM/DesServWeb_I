@@ -1,0 +1,231 @@
+@startuml Diagrama de Clases Completo - Sistema Blog
+
+title Diagrama de Clases UML Completo\nSubasta.com - Blog System\nTodas las Entidades del Dominio
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+' ==========================================
+' ENTIDADES PRINCIPALES
+' ==========================================
+
+class Usuario {
+    - id : int
+    - nombre : string
+    - documento : string
+    - documentoNumero : string
+    - direccion : string
+    - telefono : string
+    - email : string
+    - login : string
+    - clave : string
+    - fechaCreacion : DateTime
+    - fechaActualizacion : DateTime
+    - activo : bool
+    __
+    + ValidarCredenciales(clave : string) : bool
+    + TieneRol(nombreRol : string) : bool
+}
+
+class Rol {
+    - id : int
+    - nombre : string
+    - descripcion : string
+    - fechaCreacion : DateTime
+    - fechaActualizacion : DateTime
+    - activo : bool
+    __
+    + ObtenerCantidadUsuarios() : int
+}
+
+class Blog {
+    - id : int
+    - idUsuario : int
+    - idCategoria : int
+    - titulo : string
+    - contenido : text
+    - fechaCreacion : DateTime
+    - fechaActualizacion : DateTime
+    - activo : bool
+    __
+    + Publicar() : void
+    + Despublicar() : void
+    + AgregarTag(tag : Tag) : void
+}
+
+class Categoria {
+    - id : int
+    - nombre : string
+    - descripcion : string
+    - fechaCreacion : DateTime
+    - fechaActualizacion : DateTime
+    - activo : bool
+    __
+    + ObtenerCantidadBlogs() : int
+}
+
+class Comentario {
+    - id : int
+    - idBlog : int
+    - idUsuario : int
+    - contenido : text
+    - fechaCreacion : DateTime
+    - fechaActualizacion : DateTime
+    - activo : bool
+    __
+    + Editar(nuevoContenido : string) : void
+}
+
+class Like {
+    - id : int
+    - idUsuario : int
+    - idBlog : int?
+    - idComentario : int?
+    - tipo : string
+    - fechaCreacion : DateTime
+    - fechaActualizacion : DateTime
+    - activo : bool
+    __
+    + ValidarTipo() : bool
+}
+
+class Tag {
+    - id : int
+    - nombre : string
+    - descripcion : string
+    - fechaCreacion : DateTime
+    - fechaActualizacion : DateTime
+    - activo : bool
+    __
+    + ObtenerCantidadBlogs() : int
+}
+
+class Parametro {
+    - id : int
+    - categoria : string
+    - codigo : string
+    - valor : string
+    - orden : int
+    - descripcion : string
+    - fechaCreacion : DateTime
+    - fechaActualizacion : DateTime
+    - activo : bool
+    __
+    + ObtenerValor() : string
+}
+
+' ==========================================
+' TABLAS INTERMEDIAS (MUCHOS A MUCHOS)
+' ==========================================
+
+class UsuarioRol <<JoinTable>> {
+    - usuarioId : int
+    - rolId : int
+}
+
+class BlogTag <<JoinTable>> {
+    - id : int
+    - idBlog : int
+    - idTag : int
+    - fechaCreacion : DateTime
+    - fechaActualizacion : DateTime
+    - activo : bool
+}
+
+' ==========================================
+' RELACIONES: USUARIO
+' ==========================================
+
+' Usuario - Rol (Muchos a Muchos)
+Usuario "0..*" -- "0..*" Rol
+(Usuario, Rol) .. UsuarioRol
+
+' Usuario - Blog (Uno a Muchos)
+Usuario "1" -- "0..*" Blog : "crea/publica"
+
+' Usuario - Comentario (Uno a Muchos)
+Usuario "1" -- "0..*" Comentario : "escribe"
+
+' Usuario - Like (Uno a Muchos)
+Usuario "1" -- "0..*" Like : "da like"
+
+' ==========================================
+' RELACIONES: BLOG
+' ==========================================
+
+' Blog - Categoria (Muchos a Uno)
+Categoria "1" -- "0..*" Blog : "clasifica"
+
+' Blog - Comentario (Uno a Muchos)
+Blog "1" -- "0..*" Comentario : "tiene"
+
+' Blog - Like (Uno a Muchos)
+Blog "1" -- "0..*" Like : "recibe"
+
+' Blog - Tag (Muchos a Muchos)
+Blog "0..*" -- "0..*" Tag : "etiquetado con"
+(Blog, Tag) .. BlogTag
+
+' ==========================================
+' RELACIONES: COMENTARIO
+' ==========================================
+
+' Comentario - Like (Uno a Muchos)
+Comentario "1" -- "0..*" Like : "recibe"
+
+' ==========================================
+' NOTAS Y LEYENDAS
+' ==========================================
+
+legend top left
+  **Leyenda:**
+
+  <<JoinTable>> = Tabla intermedia para relaciones N:N
+
+  **Tipos de Relaciones:**
+  • 1    : Exactamente uno
+  • 0..1 : Cero o uno (opcional)
+  • 0..* : Cero o muchos
+  • 1..* : Uno o muchos
+
+  **Cardinalidades Principales:**
+  • Usuario → Blog (1:N)
+  • Usuario → Rol (N:N)
+  • Blog → Categoria (N:1)
+  • Blog → Tag (N:N)
+  • Blog → Comentario (1:N)
+  • Usuario/Blog/Comentario → Like (1:N)
+end legend
+
+note as RBAC
+  **Sistema RBAC**
+  (Role-Based Access Control)
+
+  Control de acceso basado en roles
+  permite asignar permisos mediante
+  la asignación de roles a usuarios.
+
+  Ejemplos:
+  • ADMIN: Acceso total al sistema
+  • USER: Crear blogs y comentarios
+  • MODERATOR: Gestionar contenido
+end note
+
+Usuario .. RBAC
+Rol .. RBAC
+
+note as AuditFields
+  **Campos de Auditoría**
+
+  Todas las entidades incluyen:
+  • fechaCreacion: Timestamp de creación
+  • fechaActualizacion: Auto-actualizado
+  • activo: Soft delete (bool)
+
+  Permite:
+  - Rastrear cambios
+  - Eliminar sin borrar (soft delete)
+  - Auditoría completa
+end note
+
+@enduml

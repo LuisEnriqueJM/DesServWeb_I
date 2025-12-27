@@ -1,0 +1,260 @@
+@startuml Diagrama de Clases - Sistema Completo
+
+title Diagrama de Clases - Sistema de Blog Completo\nSubasta.com - Blog System
+
+skinparam classAttributeIconSize 0
+skinparam class {
+    BackgroundColor<<Entity>> LightBlue
+    BackgroundColor<<JoinTable>> LightYellow
+    BackgroundColor<<Config>> LightGreen
+    BorderColor Black
+    ArrowColor DarkSlateGray
+}
+
+' ==========================================
+' MÓDULO: USUARIOS Y AUTENTICACIÓN
+' ==========================================
+
+class Usuario <<Entity>> {
+    - id : int {PK}
+    - nombre : string
+    - email : string
+    - login : string
+    - clave : string
+    - documento : string
+    - activo : short
+    --
+    + ValidarCredenciales() : bool
+    + TieneRol() : bool
+}
+
+class Rol <<Entity>> {
+    - id : int {PK}
+    - nombre : string
+    - descripcion : string
+    - activo : short
+    --
+    + AsignarAUsuario() : void
+}
+
+class UsuarioRol <<JoinTable>> {
+    - usuarioId : int {PK,FK}
+    - rolId : int {PK,FK}
+}
+
+' ==========================================
+' MÓDULO: CONTENIDO (BLOG)
+' ==========================================
+
+class Blog <<Entity>> {
+    - id : int {PK}
+    - idUsuario : int {FK}
+    - idCategoria : int {FK}
+    - titulo : string
+    - contenido : string
+    - activo : short
+    --
+    + Publicar() : void
+    + AgregarTag() : void
+}
+
+class Categoria <<Entity>> {
+    - id : int {PK}
+    - nombre : string
+    - descripcion : string
+    - activo : short
+}
+
+class Tag <<Entity>> {
+    - id : int {PK}
+    - nombre : string
+    - descripcion : string
+    - activo : short
+}
+
+class BlogTag <<JoinTable>> {
+    - id : int {PK}
+    - idBlog : int {FK}
+    - idTag : int {FK}
+    - activo : short
+}
+
+' ==========================================
+' MÓDULO: INTERACCIONES
+' ==========================================
+
+class Comentario <<Entity>> {
+    - id : int {PK}
+    - idBlog : int {FK}
+    - idUsuario : int {FK}
+    - contenido : string
+    - activo : short
+    --
+    + Editar() : void
+}
+
+class Like <<Entity>> {
+    - id : int {PK}
+    - idUsuario : int {FK}
+    - idBlog : int? {FK}
+    - idComentario : int? {FK}
+    - tipo : string
+    - activo : short
+    --
+    + Alternar() : void
+}
+
+' ==========================================
+' MÓDULO: CONFIGURACIÓN
+' ==========================================
+
+class Parametro <<Config>> {
+    - id : int {PK}
+    - categoria : string
+    - codigo : string
+    - valor : string
+    - orden : int
+    - activo : short
+}
+
+' ==========================================
+' RELACIONES: USUARIOS Y ROLES
+' ==========================================
+
+Usuario "1" -- "0..*" UsuarioRol : "tiene"
+Rol "1" -- "0..*" UsuarioRol : "asignado a"
+
+' ==========================================
+' RELACIONES: BLOG Y CONTENIDO
+' ==========================================
+
+Usuario "1" -- "0..*" Blog : "crea"
+Categoria "1" -- "0..*" Blog : "clasifica"
+
+Blog "1" -- "0..*" BlogTag : "tiene"
+Tag "1" -- "0..*" BlogTag : "etiqueta"
+
+' ==========================================
+' RELACIONES: INTERACCIONES
+' ==========================================
+
+Blog "1" -- "0..*" Comentario : "recibe"
+Usuario "1" -- "0..*" Comentario : "escribe"
+
+Usuario "1" -- "0..*" Like : "da"
+Blog "1" -- "0..*" Like : "recibe"
+Comentario "1" -- "0..*" Like : "recibe"
+
+' ==========================================
+' NOTAS EXPLICATIVAS
+' ==========================================
+
+note right of Usuario
+  **Usuario del Sistema**
+
+  Puede tener múltiples roles
+  Puede crear blogs y comentarios
+  Puede dar likes a blogs/comentarios
+
+  Clave hasheada con BCrypt
+end note
+
+note top of Blog
+  **Publicación de Blog**
+
+  • Creado por Usuario
+  • Clasificado en Categoría
+  • Etiquetado con Tags
+  • Recibe Comentarios y Likes
+end note
+
+note bottom of Like
+  **Like Polimórfico**
+
+  Puede aplicarse a:
+  • Blog (idBlog != null)
+  • Comentario (idComentario != null)
+
+  Tipo: "LIKE" o "DISLIKE"
+end note
+
+note left of UsuarioRol
+  **Tabla Intermedia**
+
+  Relación Many-to-Many:
+  Usuario ←→ Rol
+
+  Un usuario puede tener
+  múltiples roles
+end note
+
+note left of BlogTag
+  **Tabla Intermedia**
+
+  Relación Many-to-Many:
+  Blog ←→ Tag
+
+  Un blog puede tener
+  múltiples tags
+end note
+
+note bottom of Parametro
+  **Configuración del Sistema**
+
+  Almacena parámetros globales:
+  • Valores de sistema
+  • Configuraciones
+  • Catálogos de valores
+
+  Sin relaciones con otras entidades
+end note
+
+' ==========================================
+' CARDINALIDADES PRINCIPALES
+' ==========================================
+
+legend bottom left
+  **Cardinalidades Principales:**
+
+  **1:N (Uno a Muchos):**
+  • Usuario → Blog (Un usuario crea N blogs)
+  • Usuario → Comentario (Un usuario escribe N comentarios)
+  • Blog → Comentario (Un blog tiene N comentarios)
+  • Categoria → Blog (Una categoría clasifica N blogs)
+
+  **N:M (Muchos a Muchos):**
+  • Usuario ←→ Rol (via UsuarioRol)
+  • Blog ←→ Tag (via BlogTag)
+
+  **1:N Polimórfico:**
+  • Usuario → Like (Un like puede ir a Blog o Comentario)
+
+  **Entidades Totales:** 10
+  • Entidades Principales: 7
+  • Tablas Intermedias: 2
+  • Configuración: 1
+end legend
+
+' ==========================================
+' ATRIBUTOS COMUNES (PATRÓN)
+' ==========================================
+
+note as CommonPattern
+  **Patrón de Atributos Comunes:**
+
+  Todas las entidades (excepto UsuarioRol) tienen:
+  • id : int {PK}
+  • fechaCreacion : DateTime
+  • fechaActualizacion : DateTime
+  • activo : short (1=activo, 0=inactivo)
+
+  **Soft Delete:**
+  Ninguna entidad se elimina físicamente
+  Solo se marca como activo=0
+
+  **Auditoría:**
+  Todas las modificaciones registran
+  fechaActualizacion automáticamente
+end note
+
+@enduml

@@ -1,0 +1,237 @@
+@startuml Diagrama de Estados - Usuario
+
+title Diagrama de Estados (State Machine)\nCiclo de Vida de Usuario\nSubasta.com - Blog System
+
+skinparam state {
+    BackgroundColor<<Initial>> LightGreen
+    BackgroundColor<<Active>> LightBlue
+    BackgroundColor<<Inactive>> LightYellow
+    BackgroundColor<<Final>> LightCoral
+    BorderColor Black
+    ArrowColor DarkSlateGray
+}
+
+' ==========================================
+' ESTADOS DEL USUARIO
+' ==========================================
+
+[*] --> Registrado : Crear cuenta
+
+state "Registrado" as Registrado <<Initial>> {
+    state "Datos Ingresados" as DatosIngresados
+    state "Validando Email" as ValidandoEmail
+
+    [*] --> DatosIngresados
+    DatosIngresados --> ValidandoEmail : Enviar email verificación
+}
+
+state "Activo" as Activo <<Active>> {
+    state "Sin Roles" as SinRoles
+    state "Con Roles Asignados" as ConRoles
+    state "Autenticado" as Autenticado
+    state "Sesión Activa" as SesionActiva
+
+    [*] --> SinRoles
+    SinRoles --> ConRoles : Asignar rol(es)
+    ConRoles --> SinRoles : Remover todos los roles
+    ConRoles --> ConRoles : Modificar roles
+    ConRoles --> Autenticado : Iniciar sesión
+    Autenticado --> SesionActiva : Login exitoso
+    SesionActiva --> ConRoles : Cerrar sesión
+    SesionActiva --> SesionActiva : Realizar operaciones
+}
+
+state "Suspendido" as Suspendido <<Inactive>> {
+    [*] --> TemporalmenteSuspendido
+    state "Temporalmente Suspendido" as TemporalmenteSuspendido
+    TemporalmenteSuspendido : activo = false
+    TemporalmenteSuspendido : Puede reactivarse
+}
+
+state "Bloqueado" as Bloqueado <<Inactive>> {
+    [*] --> BloqueadoPorAdmin
+    state "Bloqueado por Admin" as BloqueadoPorAdmin
+    state "Bloqueado por Intentos Fallidos" as BloqueadoPorIntentos
+
+    BloqueadoPorAdmin : Violación de políticas
+    BloqueadoPorAdmin : Requiere revisión
+
+    BloqueadoPorIntentos : Múltiples intentos fallidos
+    BloqueadoPorIntentos : Autodesbloqueo después de tiempo
+}
+
+state "Eliminado" as Eliminado <<Final>> {
+    state "Soft Delete" as SoftDelete
+    state "Hard Delete" as HardDelete
+
+    [*] --> SoftDelete
+    SoftDelete --> HardDelete : Eliminación permanente
+    SoftDelete : activo = false
+    SoftDelete : Datos conservados
+
+    HardDelete : Registro eliminado de BD
+}
+
+' ==========================================
+' TRANSICIONES PRINCIPALES
+' ==========================================
+
+Registrado --> Activo : Verificar email\n[email confirmado]
+Registrado --> Suspendido : No verificar email\n[timeout 7 días]
+Registrado --> Eliminado : Cancelar registro\n[usuario solicita]
+
+Activo --> Suspendido : Desactivar cuenta\n[admin o usuario]
+Activo --> Bloqueado : Detectar actividad sospechosa\n[sistema o admin]
+Activo --> Bloqueado : Múltiples intentos fallidos\n[>5 intentos]
+Activo --> Eliminado : Eliminar cuenta\n[usuario o admin]
+
+Suspendido --> Activo : Reactivar cuenta\n[admin o usuario]
+Suspendido --> Bloqueado : Intento de acceso sospechoso\n[desde suspensión]
+Suspendido --> Eliminado : Eliminar cuenta suspendida\n[admin o timeout]
+
+Bloqueado --> Activo : Desbloquear\n[admin autoriza]
+Bloqueado --> Activo : Autodesbloqueo\n[después de 30 min]
+Bloqueado --> Eliminado : Eliminación permanente\n[decisión admin]
+
+Eliminado --> [*]
+
+' ==========================================
+' NOTAS EXPLICATIVAS
+' ==========================================
+
+note right of Registrado
+  **Estado Inicial**
+
+  • Usuario recién creado
+  • Espera verificación de email
+  • Rol por defecto: GUEST o USER
+  • activo = true (pero limitado)
+
+  **Campos requeridos:**
+  • nombre, email, login, clave
+  • documento y documentoNumero
+end note
+
+note right of Activo
+  **Estado Principal del Sistema**
+
+  • Usuario completamente funcional
+  • Puede autenticarse y operar
+  • Puede tener múltiples roles
+  • activo = true
+
+  **Sub-estados:**
+  • Sin Roles: Usuario registrado
+    pero sin roles asignados
+  • Con Roles: Usuario operativo
+  • Autenticado: Sesión iniciada
+  • Sesión Activa: Operando en sistema
+end note
+
+note top of Suspendido
+  **Suspensión Temporal**
+
+  • activo = false
+  • No puede iniciar sesión
+  • Datos conservados
+  • Puede ser reactivado
+
+  **Causas comunes:**
+  • Decisión del administrador
+  • Usuario solicitó pausa
+  • No verificó email a tiempo
+end note
+
+note top of Bloqueado
+  **Bloqueo por Seguridad**
+
+  • Acceso completamente denegado
+  • Requiere intervención
+
+  **Tipos de bloqueo:**
+  • Por Admin: Violación políticas
+  • Por Sistema: >5 intentos fallidos
+
+  **Desbloqueo:**
+  • Manual por admin
+  • Automático después de 30 min
+    (solo para intentos fallidos)
+end note
+
+note bottom of Eliminado
+  **Estado Final**
+
+  **Soft Delete:**
+  • activo = false
+  • Registro conservado
+  • Para auditoría e historial
+  • Puede restaurarse si necesario
+
+  **Hard Delete:**
+  • Registro eliminado de BD
+  • Irreversible
+  • Solo por solicitud explícita
+  • Cumplimiento GDPR/privacidad
+end note
+
+' ==========================================
+' EVENTOS Y TRANSICIONES DE ROLES
+' ==========================================
+
+note as RoleEvents
+  **Eventos Relacionados con Roles:**
+
+  • **AsignarRol(usuarioId, rolId)**
+    Estado: Activo.SinRoles → Activo.ConRoles
+
+  • **RemoverRol(usuarioId, rolId)**
+    Estado: Activo.ConRoles → Activo.ConRoles
+    (o → Activo.SinRoles si era el único rol)
+
+  • **ModificarRoles(usuarioId, roles[])**
+    Estado: Activo.ConRoles → Activo.ConRoles
+
+  • **VerificarPermisos(usuarioId, permiso)**
+    Requiere: Estado = Activo.Autenticado
+    Consulta: Roles asignados en UsuarioRol
+
+  **Restricciones:**
+  • Solo se pueden asignar/remover roles
+    en estado Activo
+  • Usuario Suspendido/Bloqueado mantiene
+    sus roles pero no puede usarlos
+  • Usuario Eliminado pierde sus roles
+    (o se marcan como inactivos)
+end note
+
+' ==========================================
+' TABLA DE TRANSICIONES CRÍTICAS
+' ==========================================
+
+legend bottom right
+  **Transiciones Críticas:**
+
+  | Origen | Destino | Evento | Condición |
+  |--------|---------|--------|-----------|
+  | Registrado | Activo | Verificar Email | Email confirmado |
+  | Activo | Suspendido | Desactivar | Admin o Usuario |
+  | Activo | Bloqueado | Detectar Fraude | Sistema |
+  | Bloqueado | Activo | Desbloquear | Admin o Timeout |
+  | Cualquiera | Eliminado | Eliminar | Admin o Usuario |
+
+  **Estados Permitidos para Autenticación:**
+  • ✓ Activo
+  • ✗ Registrado (sin verificar)
+  • ✗ Suspendido
+  • ✗ Bloqueado
+  • ✗ Eliminado
+
+  **Operaciones según Estado:**
+  • Registrado: Solo verificar email
+  • Activo: Todas las operaciones
+  • Suspendido: Solo ver perfil (admin)
+  • Bloqueado: Ninguna
+  • Eliminado: Ninguna
+end legend
+
+@enduml

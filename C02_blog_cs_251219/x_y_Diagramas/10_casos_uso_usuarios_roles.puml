@@ -1,0 +1,81 @@
+@startuml Casos de Uso - Usuarios y Roles
+title Diagrama de Casos de Uso — Sistema de Usuarios, Roles y Asignación
+
+left to right direction
+
+actor "Administrador" as Admin
+actor "Usuario" as User
+actor "Sistema" as System
+
+rectangle "Gestión de Usuarios" {
+  usecase "Crear Usuario" as UC1
+  usecase "Consultar Usuario" as UC2
+  usecase "Actualizar Usuario" as UC3
+  usecase "Eliminar Usuario" as UC4
+  usecase "Listar Usuarios" as UC5
+}
+
+rectangle "Gestión de Roles" {
+  usecase "Crear Rol" as UC6
+  usecase "Consultar Rol" as UC7
+  usecase "Actualizar Rol" as UC8
+  usecase "Eliminar Rol" as UC9
+  usecase "Listar Roles" as UC10
+}
+
+rectangle "Asignación de Roles" {
+  usecase "Asignar Rol a Usuario" as UC11
+  usecase "Remover Rol de Usuario" as UC12
+  usecase "Consultar Roles de Usuario" as UC13
+  usecase "Consultar Usuarios por Rol" as UC14
+  usecase "Verificar Permisos" as UC15
+}
+
+' Relaciones Administrador
+Admin --> UC1
+Admin --> UC2
+Admin --> UC3
+Admin --> UC4
+Admin --> UC5
+Admin --> UC6
+Admin --> UC7
+Admin --> UC8
+Admin --> UC9
+Admin --> UC10
+Admin --> UC11
+Admin --> UC12
+Admin --> UC13
+Admin --> UC14
+
+' Relaciones Usuario
+User --> UC2
+User --> UC13
+
+' Relaciones Sistema
+System --> UC15
+
+' Dependencias entre casos de uso
+UC11 ..> UC7 : <<include>>
+UC11 ..> UC2 : <<include>>
+UC12 ..> UC13 : <<include>>
+UC15 ..> UC13 : <<include>>
+
+note right of UC11
+  Al asignar un rol, se verifica
+  que tanto el usuario como el rol
+  existan en el sistema.
+end note
+
+note right of UC15
+  El sistema verifica permisos
+  consultando los roles asignados
+  al usuario en la tabla UsuarioRol.
+end note
+
+note bottom of "Asignación de Roles"
+  La tabla UsuarioRol actúa como
+  tabla intermedia (many-to-many)
+  entre Usuario y Rol.
+end note
+
+@enduml

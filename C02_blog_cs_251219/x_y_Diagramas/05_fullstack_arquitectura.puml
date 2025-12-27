@@ -1,0 +1,233 @@
+@startuml Arquitectura Full-Stack - Blog System
+
+title Arquitectura Full-Stack: Subasta.com (Blog System)\nInteraccion Frontend Angular - Backend ASP.NET Core
+
+skinparam backgroundColor #FEFEFE
+skinparam componentStyle rectangle
+
+package "Frontend - Angular 20.2.0" {
+
+    package "Presentation Layer" {
+        component [Components] as comp {
+            [LoginComponent]
+            [BlogListComponent]
+            [BlogFormComponent]
+            [CategoriaComponent]
+            [UsuarioComponent]
+        }
+
+        component [Guards] as guards {
+            [AuthGuard]
+            [RoleGuard]
+        }
+
+        component [Interceptors] as inter {
+            [AuthInterceptor]
+            [ErrorInterceptor]
+        }
+    }
+
+    package "Business Logic" {
+        component [Services] as services {
+            [AuthService]
+            [BlogService]
+            [CategoriaService]
+            [UsuarioService]
+            [ComentarioService]
+        }
+    }
+
+    package "Data Layer" {
+        component [HttpClient] as httpClient
+        component [LocalStorage] as localStorage
+    }
+
+    package "Routing" {
+        component [Router] as router
+        component [Routes] as routes
+    }
+
+    component [Models/DTOs] as models
+}
+
+cloud "Internet\nHTTP/HTTPS" as internet {
+    component [CORS Policy] as cors
+    component [JWT Tokens] as jwt
+}
+
+package "Backend - ASP.NET Core 8.0" {
+
+    package "API Layer (Presentation)" {
+        component [Controllers] as controllers {
+            [AuthController]
+            [BlogController]
+            [CategoriaController]
+            [UsuarioController]
+            [ComentarioController]
+        }
+
+        component [Middleware] as middleware {
+            [JWT Authentication]
+            [GlobalExceptionHandler]
+            [CORS Middleware]
+        }
+
+        component [Swagger/OpenAPI] as swagger
+    }
+
+    package "Application Layer" {
+        component [Use Cases] as usecases {
+            [IBlogUseCase]
+            [IUsuarioUseCase]
+            [IAuthUseCase]
+        }
+
+        component [Application Services] as appservices {
+            [BlogApplicationService]
+            [AuthApplicationService]
+        }
+
+        component [DTOs] as dtos {
+            [Request DTOs]
+            [Response DTOs]
+        }
+
+        component [Mappers] as mappers {
+            [DTO <-> Domain Mappers]
+        }
+    }
+
+    package "Domain Layer (Core)" {
+        component [Domain Services] as domainservices {
+            [BlogDomainService]
+            [UsuarioDomainService]
+        }
+
+        component [Domain Models] as domainmodels {
+            [Blog]
+            [Usuario]
+            [Categoria]
+            [Comentario]
+        }
+
+        component [Ports (Interfaces)] as ports {
+            [IBlogRepositoryPort]
+            [IUsuarioRepositoryPort]
+        }
+
+        component [Business Rules] as rules
+        component [Exceptions] as exceptions {
+            [BusinessException]
+            [ResourceNotFoundException]
+        }
+    }
+
+    package "Infrastructure Layer" {
+        component [Repositories] as repos {
+            [BlogRepository]
+            [UsuarioRepository]
+            [CategoriaRepository]
+        }
+
+        component [Adapters] as adapters {
+            [BlogRepositoryAdapter]
+        }
+
+        component [EF Core] as efcore {
+            [ApplicationDbContext]
+            [DB Entities]
+            [Configurations]
+        }
+
+        component [Infrastructure Mappers] as infmappers {
+            [Entity <-> Domain Mappers]
+        }
+    }
+}
+
+database "MySQL 8.0" as mysql {
+    storage [blog_mys] as db {
+        frame "Tables" {
+            [usuarios]
+            [blogs]
+            [categorias]
+            [comentarios]
+            [likes]
+            [tags]
+            [roles]
+        }
+    }
+}
+
+' === RELACIONES FRONTEND ===
+comp --> services : "Inyecta y usa"
+comp --> guards : "Protegido por"
+comp --> router : "Navega con"
+services --> httpClient : "Realiza peticiones HTTP"
+services --> localStorage : "Lee/Escribe"
+guards --> services : "Valida autenticacion"
+inter --> httpClient : "Intercepta"
+httpClient --> models : "Mapea a"
+
+' === COMUNICACION FRONTEND-BACKEND ===
+httpClient --> internet : "HTTP Requests\n(JSON)"
+internet --> middleware : "Valida CORS y JWT"
+internet <-- controllers : "HTTP Responses\n(JSON)"
+
+' === RELACIONES BACKEND - VERTICAL (HEXAGONAL) ===
+middleware --> controllers : "Procesa request"
+controllers --> usecases : "Invoca casos de uso"
+usecases --> appservices : "Delega a"
+appservices --> mappers : "Convierte DTOs"
+mappers --> dtos : "Usa"
+usecases --> domainservices : "Ejecuta logica"
+domainservices --> domainmodels : "Manipula"
+domainservices --> ports : "Usa interfaces"
+ports <|.. repos : "Implementa"
+repos --> adapters : "Delega a"
+adapters --> efcore : "Accede datos via"
+efcore --> infmappers : "Convierte con"
+
+' === PERSISTENCIA ===
+efcore --> mysql : "Queries SQL\n(CRUD)"
+
+' === FLUJO DE DATOS ===
+note right of comp
+  **Frontend Flow:**
+  1. Usuario interactua con UI
+  2. Component llama Service
+  3. Service hace HTTP request
+  4. Interceptor agrega JWT
+  5. Recibe respuesta
+  6. Actualiza UI
+end note
+
+note right of controllers
+  **Backend Flow (Hexagonal):**
+  API -> Application -> Domain -> Infrastructure
+
+  **Capas:**
+  - API: Expone endpoints REST
+  - Application: Orquesta casos de uso
+  - Domain: Logica de negocio pura
+  - Infrastructure: Persistencia (BD)
+end note
+
+note bottom of mysql
+  **Base de Datos:**
+  - Motor: MySQL 8.0
+  - Usuario: luisblog / root
+  - Charset: UTF8MB4
+  - 10 tablas relacionales
+  - FK constraints activas
+end note
+
+note top of internet
+  **Seguridad:**
+  - JWT Bearer Authentication
+  - CORS configurado
+  - BCrypt para passwords
+  - HTTPS en produccion
+end note
+
+@enduml

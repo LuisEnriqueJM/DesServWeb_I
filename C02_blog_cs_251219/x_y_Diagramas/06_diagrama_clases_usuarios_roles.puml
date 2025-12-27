@@ -1,0 +1,224 @@
+@startuml Diagrama de Clases - Usuarios y Roles
+
+title Diagrama de Clases UML\nSistema de Usuarios y Roles (RBAC)\nSubasta.com - Blog System
+
+skinparam classAttributeIconSize 0
+skinparam class {
+    BackgroundColor<<Entity>> LightBlue
+    BackgroundColor<<JoinTable>> LightYellow
+    BorderColor Black
+    ArrowColor Black
+}
+
+' ==========================================
+' CLASE: Usuario
+' ==========================================
+
+class Usuario <<Entity>> {
+    ' Identificador
+    - id : int {PK}
+
+    ' Datos personales
+    - nombre : string
+    - documento : string
+    - documentoNumero : string
+    - direccion : string
+    - telefono : string
+    - email : string
+
+    ' Credenciales
+    - login : string
+    - clave : string
+
+    ' Auditoría
+    - fechaCreacion : DateTime
+    - fechaActualizacion : DateTime
+    - activo : bool
+
+    ' Relaciones
+    - roles : List<Rol>
+    - blogs : List<Blog>
+    - comentarios : List<Comentario>
+    - likes : List<Like>
+
+    ' Métodos
+    + Usuario()
+    + ValidarCredenciales(clave : string) : bool
+    + AgregarRol(rol : Rol) : void
+    + RemoverRol(rol : Rol) : void
+    + TieneRol(nombreRol : string) : bool
+    + TienePermiso(permiso : string) : bool
+    + Activar() : void
+    + Desactivar() : void
+    + ActualizarDatos(datos : UsuarioDto) : void
+    + CambiarClave(claveNueva : string) : void
+}
+
+' ==========================================
+' CLASE: Rol
+' ==========================================
+
+class Rol <<Entity>> {
+    ' Identificador
+    - id : int {PK}
+
+    ' Datos del rol
+    - nombre : string
+    - descripcion : string
+
+    ' Auditoría
+    - fechaCreacion : DateTime
+    - fechaActualizacion : DateTime
+    - activo : bool
+
+    ' Relaciones
+    - usuarios : List<Usuario>
+
+    ' Métodos
+    + Rol()
+    + Rol(nombre : string, descripcion : string)
+    + AgregarUsuario(usuario : Usuario) : void
+    + RemoverUsuario(usuario : Usuario) : void
+    + ObtenerCantidadUsuarios() : int
+    + Activar() : void
+    + Desactivar() : void
+    + ActualizarDescripcion(descripcion : string) : void
+}
+
+' ==========================================
+' CLASE: UsuarioRol (Tabla Intermedia)
+' ==========================================
+
+class UsuarioRol <<JoinTable>> {
+    ' Claves foráneas (PK compuesta)
+    - usuarioId : int {PK, FK}
+    - rolId : int {PK, FK}
+
+    ' Auditoría opcional
+    - fechaAsignacion : DateTime
+
+    ' Navegación
+    - usuario : Usuario
+    - rol : Rol
+
+    ' Métodos
+    + UsuarioRol()
+    + UsuarioRol(usuarioId : int, rolId : int)
+}
+
+' ==========================================
+' RELACIONES
+' ==========================================
+
+' Relación Muchos a Muchos: Usuario <-> Rol
+Usuario "0..*" -- "0..*" Rol : "tiene/pertenece a"
+
+' Alternativa: Mostrar la tabla intermedia explícitamente
+Usuario "1" -- "0..*" UsuarioRol
+Rol "1" -- "0..*" UsuarioRol
+
+' Notas explicativas
+note right of Usuario
+  **Usuario**
+  Representa un usuario del sistema
+  que puede tener múltiples roles.
+
+  **Responsabilidades:**
+  - Almacenar información personal
+  - Gestionar credenciales de acceso
+  - Mantener relación con roles
+  - Validar permisos
+
+  **Seguridad:**
+  - La clave se almacena hasheada (BCrypt)
+  - No se expone en DTOs de respuesta
+end note
+
+note right of Rol
+  **Rol**
+  Define un conjunto de permisos
+  que se pueden asignar a usuarios.
+
+  **Ejemplos:**
+  - ADMIN: Acceso total
+  - USER: Acceso básico
+  - MODERATOR: Gestión contenido
+
+  **Características:**
+  - Reutilizable para múltiples usuarios
+  - Permite RBAC (Role-Based Access Control)
+end note
+
+note bottom of UsuarioRol
+  **UsuarioRol (Tabla Intermedia)**
+
+  Representa la relación muchos-a-muchos
+  entre Usuario y Rol.
+
+  **Base de Datos:**
+  CREATE TABLE usuarios_roles (
+    usuario_id INT NOT NULL,
+    rol_id INT NOT NULL,
+    PRIMARY KEY (usuario_id, rol_id),
+    FOREIGN KEY (usuario_id)
+      REFERENCES usuarios(id),
+    FOREIGN KEY (rol_id)
+      REFERENCES roles(id)
+  );
+
+  **ORM (Entity Framework):**
+  Puede modelarse explícitamente o
+  usando Many-to-Many fluent API.
+end note
+
+' ==========================================
+' ENUMERACIONES COMPLEMENTARIAS
+' ==========================================
+
+enum TipoDocumento {
+    DNI
+    PASAPORTE
+    CARNET_EXTRANJERIA
+    RUC
+}
+
+enum RolPredefinido {
+    ADMIN
+    USER
+    MODERATOR
+    GUEST
+}
+
+Usuario ..> TipoDocumento : "usa"
+Rol ..> RolPredefinido : "puede ser"
+
+' ==========================================
+' CARDINALIDADES Y RESTRICCIONES
+' ==========================================
+
+note as N1
+  **Cardinalidades:**
+
+  • Un Usuario puede tener 0 o más Roles
+  • Un Rol puede ser asignado a 0 o más Usuarios
+
+  **Restricciones:**
+
+  • usuario.login debe ser único
+  • usuario.email debe ser único (opcional)
+  • rol.nombre debe ser único
+  • La combinación (usuario_id, rol_id)
+    debe ser única en UsuarioRol
+
+  **Reglas de Negocio:**
+
+  • Todo usuario debe tener al menos
+    un rol al momento de registro
+  • No se puede eliminar un rol si tiene
+    usuarios asignados (o se requiere reasignación)
+  • La clave debe cumplir políticas de seguridad:
+    - Mínimo 8 caracteres
+    - Al menos 1 mayúscula, 1 minúscula, 1 número
+end note
+
+@enduml

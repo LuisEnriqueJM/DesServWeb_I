@@ -1,0 +1,315 @@
+@startuml Diagrama de Objetos - Usuarios y Roles
+
+title Diagrama de Objetos UML\nInstancias Concretas de Usuarios y Roles\nSubasta.com - Blog System
+
+skinparam objectBackgroundColor LightBlue
+skinparam objectBorderColor Black
+skinparam objectArrowColor DarkSlateGray
+
+' ==========================================
+' OBJETOS: ROLES
+' ==========================================
+
+object "rolAdmin : Rol" as rolAdmin {
+    id = 1
+    nombre = "ADMIN"
+    descripcion = "Administrador del sistema con acceso total"
+    fechaCreacion = 2025-01-15 10:00:00
+    fechaActualizacion = 2025-01-15 10:00:00
+    activo = true
+}
+
+object "rolUser : Rol" as rolUser {
+    id = 2
+    nombre = "USER"
+    descripcion = "Usuario regular con permisos básicos"
+    fechaCreacion = 2025-01-15 10:00:00
+    fechaActualizacion = 2025-01-15 10:00:00
+    activo = true
+}
+
+object "rolModerator : Rol" as rolModerator {
+    id = 3
+    nombre = "MODERATOR"
+    descripcion = "Moderador que gestiona contenido"
+    fechaCreacion = 2025-01-15 10:00:00
+    fechaActualizacion = 2025-01-15 10:00:00
+    activo = true
+}
+
+object "rolGuest : Rol" as rolGuest {
+    id = 4
+    nombre = "GUEST"
+    descripcion = "Invitado con permisos de solo lectura"
+    fechaCreacion = 2025-01-15 10:00:00
+    fechaActualizacion = 2025-01-15 10:00:00
+    activo = true
+}
+
+' ==========================================
+' OBJETOS: USUARIOS
+' ==========================================
+
+object "admin : Usuario" as admin {
+    id = 1
+    nombre = "Luis Enrique Administrador"
+    documento = "DNI"
+    documentoNumero = "12345678"
+    direccion = "Av. Principal 123"
+    telefono = "+51 987654321"
+    email = "admin@subasta.com"
+    login = "admin"
+    clave = "$2a$11$..." (BCrypt hash)
+    fechaCreacion = 2025-01-15 09:00:00
+    fechaActualizacion = 2025-12-26 08:00:00
+    activo = true
+}
+
+object "usuario1 : Usuario" as usuario1 {
+    id = 2
+    nombre = "María García López"
+    documento = "DNI"
+    documentoNumero = "23456789"
+    direccion = "Calle Los Olivos 456"
+    telefono = "+51 912345678"
+    email = "maria.garcia@email.com"
+    login = "mgarcia"
+    clave = "$2a$11$..." (BCrypt hash)
+    fechaCreacion = 2025-02-10 14:30:00
+    fechaActualizacion = 2025-12-20 10:15:00
+    activo = true
+}
+
+object "usuario2 : Usuario" as usuario2 {
+    id = 3
+    nombre = "Carlos Rodríguez Pérez"
+    documento = "DNI"
+    documentoNumero = "34567890"
+    direccion = "Jr. Las Flores 789"
+    telefono = "+51 923456789"
+    email = "carlos.rodriguez@email.com"
+    login = "crodriguez"
+    clave = "$2a$11$..." (BCrypt hash)
+    fechaCreacion = 2025-03-05 11:20:00
+    fechaActualizacion = 2025-12-25 16:45:00
+    activo = true
+}
+
+object "moderador1 : Usuario" as moderador1 {
+    id = 4
+    nombre = "Ana Martínez Silva"
+    documento = "DNI"
+    documentoNumero = "45678901"
+    direccion = "Av. Los Robles 321"
+    telefono = "+51 934567890"
+    email = "ana.martinez@subasta.com"
+    login = "amartinez"
+    clave = "$2a$11$..." (BCrypt hash)
+    fechaCreacion = 2025-02-20 09:15:00
+    fechaActualizacion = 2025-12-26 12:30:00
+    activo = true
+}
+
+object "invitado1 : Usuario" as invitado1 {
+    id = 5
+    nombre = "Pedro Sánchez Torres"
+    documento = "DNI"
+    documentoNumero = "56789012"
+    direccion = null
+    telefono = null
+    email = "pedro.sanchez@email.com"
+    login = "psanchez"
+    clave = "$2a$11$..." (BCrypt hash)
+    fechaCreacion = 2025-04-01 16:00:00
+    fechaActualizacion = 2025-04-01 16:00:00
+    activo = true
+}
+
+object "usuarioInactivo : Usuario" as usuarioInactivo {
+    id = 6
+    nombre = "Usuario Desactivado"
+    documento = "DNI"
+    documentoNumero = "67890123"
+    direccion = null
+    telefono = null
+    email = "inactivo@email.com"
+    login = "inactivo"
+    clave = "$2a$11$..." (BCrypt hash)
+    fechaCreacion = 2025-01-20 10:00:00
+    fechaActualizacion = 2025-11-15 14:20:00
+    activo = false
+}
+
+' ==========================================
+' OBJETOS: USUARIOS_ROLES (Tabla Intermedia)
+' ==========================================
+
+object "ur1 : UsuarioRol" as ur1 {
+    usuarioId = 1
+    rolId = 1
+}
+
+object "ur2 : UsuarioRol" as ur2 {
+    usuarioId = 2
+    rolId = 2
+}
+
+object "ur3 : UsuarioRol" as ur3 {
+    usuarioId = 3
+    rolId = 2
+}
+
+object "ur4 : UsuarioRol" as ur4 {
+    usuarioId = 4
+    rolId = 3
+}
+
+object "ur5 : UsuarioRol" as ur5 {
+    usuarioId = 4
+    rolId = 2
+}
+
+object "ur6 : UsuarioRol" as ur6 {
+    usuarioId = 5
+    rolId = 4
+}
+
+object "ur7 : UsuarioRol" as ur7 {
+    usuarioId = 6
+    rolId = 2
+}
+
+' ==========================================
+' RELACIONES: Usuario -> UsuarioRol
+' ==========================================
+
+admin --> ur1 : "usuarioId"
+usuario1 --> ur2 : "usuarioId"
+usuario2 --> ur3 : "usuarioId"
+moderador1 --> ur4 : "usuarioId"
+moderador1 --> ur5 : "usuarioId"
+invitado1 --> ur6 : "usuarioId"
+usuarioInactivo --> ur7 : "usuarioId"
+
+' ==========================================
+' RELACIONES: UsuarioRol -> Rol
+' ==========================================
+
+ur1 --> rolAdmin : "rolId"
+ur2 --> rolUser : "rolId"
+ur3 --> rolUser : "rolId"
+ur4 --> rolModerator : "rolId"
+ur5 --> rolUser : "rolId"
+ur6 --> rolGuest : "rolId"
+ur7 --> rolUser : "rolId"
+
+' ==========================================
+' NOTAS EXPLICATIVAS
+' ==========================================
+
+note top of admin
+  **Administrador del Sistema**
+
+  • Único usuario con rol ADMIN
+  • Acceso total al sistema
+  • Puede gestionar usuarios, roles,
+    contenido y configuración
+  • Usuario creado durante la instalación
+end note
+
+note right of moderador1
+  **Moderador con Múltiples Roles**
+
+  • Tiene 2 roles: MODERATOR y USER
+  • Puede moderar contenido (MODERATOR)
+  • También puede crear blogs (USER)
+  • Ejemplo de usuario con múltiples roles
+end note
+
+note bottom of usuarioInactivo
+  **Usuario Desactivado**
+
+  • activo = false (soft delete)
+  • No puede iniciar sesión
+  • Sus datos se conservan
+  • Puede ser reactivado si es necesario
+end note
+
+note right of rolUser
+  **Rol Más Común**
+
+  Asignado a 4 usuarios:
+  • mgarcia (id=2)
+  • crodriguez (id=3)
+  • amartinez (id=4) [también MODERATOR]
+  • inactivo (id=6)
+end note
+
+' ==========================================
+' LEYENDA
+' ==========================================
+
+legend bottom right
+  **Escenarios Representados:**
+
+  1. **Usuario Simple (USER):**
+     • María García (id=2)
+     • Carlos Rodríguez (id=3)
+     • Solo rol USER
+
+  2. **Usuario con Múltiples Roles:**
+     • Ana Martínez (id=4)
+     • Roles: MODERATOR + USER
+
+  3. **Administrador (ADMIN):**
+     • Luis Enrique (id=1)
+     • Rol único: ADMIN
+
+  4. **Invitado (GUEST):**
+     • Pedro Sánchez (id=5)
+     • Solo lectura
+
+  5. **Usuario Inactivo:**
+     • Usuario id=6
+     • activo = false
+     • Conserva rol pero no puede acceder
+
+  **Relación Muchos-a-Muchos:**
+  Usuario ←→ UsuarioRol ←→ Rol
+
+  **Formato de Clave:**
+  BCrypt hash ($2a$11$...)
+  • Nunca se almacena en texto plano
+  • Salt automático incluido
+end legend
+
+' ==========================================
+' ESTADÍSTICAS
+' ==========================================
+
+note as Stats
+  **Estadísticas del Sistema:**
+
+  **Usuarios Totales:** 6
+  • Activos: 5
+  • Inactivos: 1
+
+  **Roles Totales:** 4
+  • ADMIN: 1
+  • USER: 2
+  • MODERATOR: 3
+  • GUEST: 4
+
+  **Asignaciones (usuarios_roles):** 7
+
+  **Distribución de Roles:**
+  • ADMIN: 1 usuario
+  • USER: 4 usuarios
+  • MODERATOR: 1 usuario
+  • GUEST: 1 usuario
+
+  **Usuarios con Múltiples Roles:** 1
+  (Ana Martínez: MODERATOR + USER)
+end note
+
+@enduml

@@ -1,0 +1,162 @@
+@startuml Frontend Angular - Crear Blog
+
+title Diagrama de Secuencia - Frontend Angular\nFlujo Completo: Crear un Blog
+
+actor Usuario as user
+participant "BlogListComponent" as list
+participant "BlogFormComponent" as form
+participant "BlogService" as blogService
+participant "CategoriaService" as catService
+participant "AuthService" as authService
+participant "HttpClient" as http
+participant "AuthInterceptor" as interceptor
+participant "Backend API" as api
+participant "Router" as router
+
+== Navegacion a Crear Blog ==
+user -> list: Click en "Crear Blog"
+activate list
+
+list -> router: navigate(['/blogs/crear'])
+activate router
+router -> router: Verificar AuthGuard
+router -> form: Cargar componente
+deactivate router
+activate form
+
+== Inicializacion del Formulario ==
+form -> form: ngOnInit()
+form -> form: Inicializar FormGroup:\n- titulo (required)\n- contenido (required)\n- idCategoria (required)
+
+form -> catService: getCategorias()
+activate catService
+
+catService -> http: GET /api/categorias
+activate http
+
+http -> interceptor: Interceptar request
+activate interceptor
+interceptor -> interceptor: Agregar JWT token
+interceptor -> api: GET /api/categorias\n+ Authorization header
+deactivate interceptor
+activate api
+
+api --> http: HTTP 200 OK\n[Lista de categorias]
+deactivate api
+http --> catService: Categoria[]
+deactivate http
+
+catService --> form: Categoria[]
+deactivate catService
+
+form -> form: Cargar categorias en select
+form --> user: Mostrar formulario vacio
+deactivate list
+
+== Usuario Completa el Formulario ==
+user -> form: Completar campos:\n- Titulo: "Mi Primer Blog"\n- Contenido: "..."\n- Categoria: "Tecnologia"
+form -> form: Validar campos en tiempo real
+
+user -> form: Click en "Guardar"
+activate form
+
+form -> form: Validar formulario completo
+
+alt Formulario invalido
+    form --> user: Mostrar mensajes de error\n(campos requeridos)
+else Formulario valido
+    form -> form: Preparar BlogRequestDto:\n{\n  "titulo": "Mi Primer Blog",\n  "contenido": "...",\n  "idCategoria": 1,\n  "idUsuario": currentUser.id\n}
+
+    form -> authService: currentUser()
+    activate authService
+    authService --> form: Usuario actual
+    deactivate authService
+
+    form -> blogService: createBlog(blogDto)
+    activate blogService
+
+    blogService -> http: POST /api/blogs\nbody: blogDto
+    activate http
+
+    http -> interceptor: Interceptar request
+    activate interceptor
+
+    interceptor -> interceptor: Agregar headers:\n- Authorization: Bearer <token>\n- Content-Type: application/json
+
+    interceptor -> api: POST /api/blogs\n+ Headers\n+ Body
+    deactivate interceptor
+    activate api
+
+    == Procesamiento en Backend ==
+    api -> api: Validar JWT
+    api -> api: Validar datos
+    api -> api: Crear blog en BD
+    api -> api: Retornar blog creado
+
+    alt Error en backend (validacion, BD, etc.)
+        api --> http: HTTP 400/500\n{\n  "error": "Error message"\n}
+        deactivate api
+        http --> blogService: Error
+        deactivate http
+        blogService --> form: Error
+        deactivate blogService
+        form -> form: Mostrar notificacion de error
+        form --> user: "Error al crear blog:\n[mensaje de error]"
+        deactivate form
+    else Blog creado exitosamente
+        api --> http: HTTP 201 Created\n{\n  "id": 15,\n  "titulo": "Mi Primer Blog",\n  "contenido": "...",\n  "idCategoria": 1,\n  "idUsuario": 5,\n  "fechaCreacion": "2025-12-25"\n}
+        deactivate api
+        http --> blogService: BlogResponseDto
+        deactivate http
+
+        blogService --> form: Blog creado
+        deactivate blogService
+
+        form -> form: Mostrar notificacion de exito
+
+        form -> router: navigate(['/blogs'])
+        activate router
+        router -> list: Cargar BlogListComponent
+        deactivate router
+        activate list
+
+        list -> list: ngOnInit()
+        list -> blogService: getBlogs()
+        activate blogService
+
+        blogService -> http: GET /api/blogs
+        activate http
+
+        http -> interceptor: Interceptar request
+        activate interceptor
+        interceptor -> api: GET /api/blogs + Token
+        deactivate interceptor
+        activate api
+
+        api --> http: HTTP 200 OK\n[Lista actualizada de blogs]
+        deactivate api
+        http --> blogService: Blog[]
+        deactivate http
+        blogService --> list: Blog[]
+        deactivate blogService
+
+        list -> list: Actualizar tabla con blogs
+        list --> user: Mostrar lista de blogs\n(incluye el nuevo blog creado)
+        deactivate form
+        deactivate list
+    end
+end
+
+== Flujo Reactivo (RxJS) ==
+note over form, blogService
+  Angular usa RxJS para operaciones asincronas:
+
+  1. HttpClient retorna Observable<Blog>
+  2. Component se subscribe al Observable
+  3. Cuando la respuesta llega:
+     - Success: next() ejecuta navegacion
+     - Error: error() muestra mensaje
+  4. Complete: finally() limpia recursos
+end note
+
+@enduml

@@ -1,0 +1,97 @@
+@startuml Backend - Arquitectura Hexagonal - Flujo de Peticion
+
+title Diagrama de Secuencia - Backend API (Arquitectura Hexagonal)\nFlujo: Crear un Blog
+
+actor Usuario as user
+participant "API Layer\n(Controller)" as controller
+participant "Application Layer\n(Use Case)" as usecase
+participant "Domain Layer\n(Service)" as domain
+participant "Domain Layer\n(Model)" as model
+participant "Infrastructure\n(Repository)" as repo
+database "MySQL\n(blog_mys)" as db
+
+== Autenticacion ==
+user -> controller: POST /api/blogs\n+ JWT Token\n+ BlogRequestDto
+activate controller
+controller -> controller: Validar JWT Token
+controller -> controller: Extraer Usuario del Token
+
+== Capa de Aplicacion ==
+controller -> usecase: CreateBlog(BlogRequestDto)
+activate usecase
+note right of usecase
+  **Application Layer**
+  - Orquesta el caso de uso
+  - Convierte DTOs a modelos
+end note
+
+usecase -> usecase: Mapper.ToModel(dto)
+
+== Capa de Dominio ==
+usecase -> domain: CreateBlog(blogModel)
+activate domain
+note right of domain
+  **Domain Layer**
+  - Logica de negocio pura
+  - Validaciones de dominio
+  - Reglas de negocio
+end note
+
+domain -> domain: Validar datos del blog\n(titulo, contenido, etc.)
+domain -> domain: Verificar categoria activa
+domain -> domain: Verificar usuario activo
+
+domain -> model: new Blog(titulo, contenido,\nidUsuario, idCategoria)
+activate model
+model --> domain: Blog instance
+deactivate model
+
+== Capa de Infraestructura ==
+domain -> repo: Save(blogModel)
+activate repo
+note right of repo
+  **Infrastructure Layer**
+  - Persistencia de datos
+  - Mapeo a entidades BD
+  - Operaciones CRUD
+end note
+
+repo -> repo: Mapper.ToEntity(blogModel)
+repo -> db: INSERT INTO blogs\n(titulo, contenido, id_usuario,\nid_categoria, fecha_creacion)
+activate db
+db --> repo: Blog ID generado
+deactivate db
+
+repo -> db: SELECT * FROM blogs\nWHERE id = ?
+activate db
+db --> repo: Blog Entity
+deactivate db
+
+repo -> repo: Mapper.ToModel(entity)
+repo --> domain: Blog Model actualizado
+deactivate repo
+
+== Respuesta ==
+domain --> usecase: Blog Model
+deactivate domain
+
+usecase -> usecase: Mapper.ToResponseDto(model)
+usecase --> controller: BlogResponseDto
+deactivate usecase
+
+controller -> controller: HTTP 201 Created
+controller --> user: {\n  "id": 1,\n  "titulo": "Mi Blog",\n  "contenido": "...",\n  "fechaCreacion": "2025-12-25"\n}
+deactivate controller
+
+== Manejo de Errores (Alternativo) ==
+note over controller, db
+  Si ocurre un error en cualquier capa:
+  - Domain: BusinessException
+  - Infrastructure: RepositoryException
+  - GlobalExceptionHandler captura y retorna:
+    * 400 Bad Request
+    * 404 Not Found
+    * 500 Internal Server Error
+end note
+
+@enduml

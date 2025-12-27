@@ -1,0 +1,103 @@
+@startuml Backend - Flujo de Autenticacion
+
+title Diagrama de Secuencia - Backend API\nFlujo de Autenticacion (Login)
+
+actor Usuario as user
+participant "AuthController" as auth
+participant "AuthUseCase\n(Application)" as usecase
+participant "UsuarioDomainService\n(Domain)" as domain
+participant "UsuarioRepository\n(Infrastructure)" as repo
+database "MySQL" as db
+participant "JWT Service" as jwt
+
+== Login Request ==
+user -> auth: POST /api/auth/login\n{\n  "login": "admin",\n  "clave": "password"\n}
+activate auth
+
+auth -> usecase: Login(loginRequest)
+activate usecase
+
+== Validacion de Credenciales ==
+usecase -> domain: ValidateCredentials(login, clave)
+activate domain
+
+domain -> repo: FindByLogin(login)
+activate repo
+
+repo -> db: SELECT * FROM usuarios\nWHERE login = 'admin'\nAND activo = 1
+activate db
+db --> repo: Usuario Entity
+deactivate db
+
+repo -> repo: Mapper.ToModel(entity)
+repo --> domain: Usuario Model
+deactivate repo
+
+alt Usuario no encontrado
+    domain --> usecase: null
+    usecase --> auth: UnauthorizedException
+    auth --> user: HTTP 401\n{"error": "Credenciales invalidas"}
+else Usuario encontrado
+    domain -> domain: BCrypt.Verify(clave, hash)
+
+    alt Clave incorrecta
+        domain --> usecase: false
+        usecase --> auth: UnauthorizedException
+        auth --> user: HTTP 401\n{"error": "Credenciales invalidas"}
+    else Clave correcta
+        domain -> repo: GetUserRoles(usuarioId)
+        activate repo
+        repo -> db: SELECT r.nombre\nFROM roles r\nJOIN usuarios_roles ur\nON r.id = ur.rol_id\nWHERE ur.usuario_id = ?
+        activate db
+        db --> repo: Lista de roles
+        deactivate db
+        repo --> domain: ["ADMIN", "USER"]
+        deactivate repo
+
+        domain --> usecase: Usuario + Roles
+        deactivate domain
+
+        == Generacion de Token JWT ==
+        usecase -> jwt: GenerateToken(usuario, roles)
+        activate jwt
+
+        jwt -> jwt: Claims:\n- userId\n- login\n- roles\n- issuer\n- audience\n- expiration (24h)
+
+        jwt -> jwt: Sign with Secret Key
+        jwt --> usecase: JWT Token
+        deactivate jwt
+
+        usecase -> usecase: Crear LoginResponse:\n- token\n- usuario\n- roles\n- expiresIn
+
+        usecase --> auth: LoginResponseDto
+        deactivate usecase
+
+        auth --> user: HTTP 200 OK\n{\n  "token": "eyJhbG...",\n  "usuario": {\n    "id": 1,\n    "nombre": "Admin",\n    "login": "admin"\n  },\n  "roles": ["ADMIN"],\n  "expiresIn": 86400\n}
+        deactivate auth
+    end
+end
+
+== Uso del Token en Peticiones Subsecuentes ==
+user -> auth: GET /api/blogs\nAuthorization: Bearer eyJhbG...
+activate auth
+
+auth -> jwt: ValidateToken(token)
+activate jwt
+
+jwt -> jwt: Verify signature
+jwt -> jwt: Check expiration
+jwt -> jwt: Extract claims
+
+alt Token invalido o expirado
+    jwt --> auth: InvalidTokenException
+    auth --> user: HTTP 401\n{"error": "Token invalido"}
+else Token valido
+    jwt --> auth: ClaimsPrincipal\n(userId, roles)
+    deactivate jwt
+
+    auth -> auth: Procesar peticion\ncon autorizacion
+    auth --> user: HTTP 200 OK\n[Lista de blogs]
+    deactivate auth
+end
+
+@enduml

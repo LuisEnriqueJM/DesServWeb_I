@@ -1,0 +1,204 @@
+@startuml Frontend Angular - Flujo de Autenticacion
+
+title Diagrama de Secuencia - Frontend Angular\nFlujo de Login y Autenticacion
+
+actor Usuario as user
+participant "LoginComponent" as login
+participant "AuthService" as authService
+participant "HttpClient" as http
+participant "AuthInterceptor" as interceptor
+participant "Backend API\n(AuthController)" as api
+participant "LocalStorage" as storage
+participant "Router" as router
+participant "AuthGuard" as guard
+
+== Proceso de Login ==
+user -> login: Ingresar credenciales\ny hacer clic en "Login"
+activate login
+
+login -> login: Validar formulario\n(required, email, etc.)
+
+alt Formulario invalido
+    login --> user: Mostrar errores\nde validacion
+else Formulario valido
+    login -> authService: login(credentials)
+    activate authService
+
+    authService -> http: POST /api/auth/login\n{\n  "login": "admin",\n  "clave": "password"\n}
+    activate http
+
+    http -> interceptor: Interceptar request
+    activate interceptor
+    note right of interceptor
+      No agrega token en /auth/login
+      (es peticion de autenticacion)
+    end note
+    interceptor -> api: HTTP Request
+    deactivate interceptor
+    activate api
+
+    api -> api: Validar credenciales\nGenerar JWT
+
+    alt Credenciales invalidas
+        api --> http: HTTP 401 Unauthorized
+        deactivate api
+        http --> authService: Error response
+        deactivate http
+        authService --> login: Error
+        deactivate authService
+        login --> user: Mensaje: "Credenciales invalidas"
+        deactivate login
+    else Credenciales validas
+        api --> http: HTTP 200 OK\n{\n  "token": "eyJhbG...",\n  "usuario": {...},\n  "roles": ["ADMIN"]\n}
+        deactivate api
+        http --> authService: LoginResponse
+        deactivate http
+
+        authService -> storage: setItem("token", token)
+        activate storage
+        storage --> authService: OK
+        deactivate storage
+
+        authService -> storage: setItem("user", JSON.stringify(usuario))
+        activate storage
+        storage --> authService: OK
+        deactivate storage
+
+        authService -> authService: currentUser.set(usuario)
+        authService -> authService: isAuthenticatedSignal.set(true)
+
+        authService --> login: Success
+        deactivate authService
+
+        login -> router: navigate(['/blogs'])
+        activate router
+        router --> login: OK
+        deactivate router
+
+        login --> user: Redirigir a dashboard
+        deactivate login
+    end
+end
+
+== Proteccion de Rutas ==
+user -> router: Navegar a /blogs
+activate router
+
+router -> guard: canActivate()
+activate guard
+
+guard -> authService: isAuthenticated()
+activate authService
+
+authService -> storage: getItem("token")
+activate storage
+storage --> authService: token | null
+deactivate storage
+
+alt No hay token
+    authService --> guard: false
+    deactivate authService
+    guard -> router: navigate(['/login'])
+    guard --> router: false
+    deactivate guard
+    router --> user: Redirigir a /login
+    deactivate router
+else Token existe
+    authService --> guard: true
+    deactivate authService
+    guard --> router: true
+    deactivate guard
+    router --> user: Permitir acceso a /blogs
+    deactivate router
+end
+
+== Peticiones Autenticadas ==
+user -> login: Solicitar lista de blogs
+activate login
+
+login -> authService: Cargar blogs
+activate authService
+
+authService -> http: GET /api/blogs
+activate http
+
+http -> interceptor: Interceptar request
+activate interceptor
+
+interceptor -> storage: getItem("token")
+activate storage
+storage --> interceptor: "eyJhbG..."
+deactivate storage
+
+interceptor -> interceptor: Agregar header:\nAuthorization: Bearer eyJhbG...
+
+interceptor -> api: HTTP Request + Token
+deactivate interceptor
+activate api
+
+alt Token invalido o expirado
+    api --> http: HTTP 401 Unauthorized
+    deactivate api
+    http --> interceptor: Error response
+    activate interceptor
+    interceptor -> interceptor: Detectar 401
+    interceptor -> authService: logout()
+    activate authService
+    authService -> storage: removeItem("token")
+    activate storage
+    storage --> authService: OK
+    deactivate storage
+    authService -> router: navigate(['/login'])
+    authService --> interceptor: OK
+    deactivate authService
+    interceptor --> http: Error
+    deactivate interceptor
+    http --> authService: Error
+    deactivate http
+    authService --> login: Error
+    deactivate authService
+    login --> user: Sesion expirada\nRedirigir a login
+    deactivate login
+else Token valido
+    api --> http: HTTP 200 OK\n[Lista de blogs]
+    deactivate api
+    http --> authService: Blogs[]
+    deactivate http
+    authService --> login: Blogs[]
+    deactivate authService
+    login --> user: Mostrar lista de blogs
+    deactivate login
+end
+
+== Logout ==
+user -> login: Click en "Cerrar Sesion"
+activate login
+
+login -> authService: logout()
+activate authService
+
+authService -> storage: removeItem("token")
+activate storage
+storage --> authService: OK
+deactivate storage
+
+authService -> storage: removeItem("user")
+activate storage
+storage --> authService: OK
+deactivate storage
+
+authService -> authService: currentUser.set(null)
+authService -> authService: isAuthenticatedSignal.set(false)
+
+authService -> router: navigate(['/login'])
+activate router
+router --> authService: OK
+deactivate router
+
+authService --> login: Success
+deactivate authService
+
+login --> user: Redirigir a login
+deactivate login
+
+@enduml
